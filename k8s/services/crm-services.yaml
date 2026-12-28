@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clients
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: clients
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ventes
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: ventes
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: support
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: support
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: notification
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nouveau-audit
+  namespace: crm
+spec:
+  type: ClusterIP
+  selector:
+    app: nouveau-audit
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

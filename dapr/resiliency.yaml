@@ -1,0 +1,26 @@
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: crm-resiliency
+  namespace: crm
+spec:
+  policies:
+    timeouts:
+      clientsTimeout: 2s
+    retries:
+      clientsRetry:
+        policy: constant
+        duration: 500ms
+        maxRetries: 2
+    circuitBreakers:
+      clientsCB:
+        maxRequests: 1
+        interval: 30s
+        timeout: 15s
+        trip: consecutiveFailures >= 3
+  targets:
+    apps:
+      clients:
+        timeout: clientsTimeout
+        retry: clientsRetry
+        circuitBreaker: clientsCB

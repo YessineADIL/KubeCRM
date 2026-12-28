@@ -1,0 +1,157 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: monitoring
+data:
+  datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.monitoring.svc.cluster.local:9090
+        isDefault: true
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: crm-dashboards
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-crm-dashboard
+  namespace: monitoring
+data:
+  crm-overview.json: |
+    {
+      "id": null,
+      "title": "CRM Dapr - Supervision Globale",
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "panels": [
+        {
+          "id": 1,
+          "title": "État des services (UP=1 / DOWN=0)",
+          "type": "stat",
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 5},
+          "targets": [{"expr": "up{job=\"crm-services\"}", "legendFormat": "{{instance}}"}]
+        },
+        {
+          "id": 2,
+          "title": "Requêtes / seconde par service",
+          "type": "timeseries",
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 5},
+          "targets": [{"expr": "sum by (service) (rate(crm_http_requests_total[1m]))", "legendFormat": "{{service}}"}]
+        },
+        {
+          "id": 3,
+          "title": "Latence p95 (secondes)",
+          "type": "timeseries",
+          "gridPos": {"x": 0, "y": 5, "w": 12, "h": 7},
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le, service) (rate(crm_http_request_duration_seconds_bucket[2m])))", "legendFormat": "{{service}} p95"}]
+        },
+        {
+          "id": 4,
+          "title": "Taux d'erreur 5xx / sec",
+          "type": "timeseries",
+          "gridPos": {"x": 12, "y": 5, "w": 12, "h": 7},
+          "targets": [{"expr": "sum by (service) (rate(crm_http_requests_total{status=~\"5..\"}[1m]))", "legendFormat": "{{service}} 5xx"}]
+        },
+        {
+          "id": 5,
+          "title": "Événements Pub/Sub traités / doublons",
+          "type": "timeseries",
+          "gridPos": {"x": 0, "y": 12, "w": 12, "h": 6},
+          "targets": [
+            {"expr": "sum by (topic, outcome) (rate(crm_events_processed_total[1m]))", "legendFormat": "{{topic}} ({{outcome}})"},
+            {"expr": "sum by (topic) (rate(crm_duplicate_events_total[1m]))", "legendFormat": "doublon {{topic}}"}
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Mémoire RSS processus (Mo)",
+          "type": "timeseries",
+          "gridPos": {"x": 12, "y": 12, "w": 12, "h": 6},
+          "targets": [{"expr": "process_resident_memory_bytes{job=\"crm-services\"} / 1024 / 1024", "legendFormat": "{{instance}}"}]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.4.0
+          ports:
+            - containerPort: 3000
+          env:
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_SECURITY_ADMIN_USER
+              value: "admin"
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: password
+                  optional: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "384Mi"
+          volumeMounts:
+            - name: datasource
+              mountPath: /etc/grafana/provisioning/datasources/datasource.yaml
+              subPath: datasource.yaml
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              subPath: dashboards.yaml
+            - name: dashboard-json
+              mountPath: /var/lib/grafana/dashboards/crm-overview.json
+              subPath: crm-overview.json
+      volumes:
+        - name: datasource
+          configMap:
+            name: grafana-provisioning
+        - name: dashboard-provider
+          configMap:
+            name: grafana-provisioning
+        - name: dashboard-json
+          configMap:
+            name: grafana-crm-dashboard
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

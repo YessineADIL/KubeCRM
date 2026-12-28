@@ -1,0 +1,30 @@
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: pubsub
+  namespace: crm
+spec:
+  type: pubsub.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: "redis.crm.svc.cluster.local:6379"
+    - name: redisPassword
+      secretKeyRef:
+        name: crm-secrets
+        key: redis-password
+    - name: enableTLS
+      value: "false"
+    - name: processingTimeout
+      value: "15s"
+    - name: redeliverInterval
+      value: "5s"
+    - name: maxLenApprox
+      value: "10000"
+auth:
+  secretStore: kubernetes
+scopes:
+  - ventes
+  - support
+  - notification
+  - nouveau-audit

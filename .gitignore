@@ -1,0 +1,33 @@
+﻿# Secrets and local credentials (NEVER commit to Git)
+.env
+*.env
+*.key
+*.crt
+*.pem
+k8s/security/secrets.yaml
+k8s/security/tls-secret.yaml
+!k8s/security/secrets.example.yaml
+!k8s/security/*.example.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Backups / local dumps
+backups/
+
+# Logs and temp outputs
+*.log
+tests/pannes/*.tmp
+tmp/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

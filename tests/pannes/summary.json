@@ -1,0 +1,60 @@
+{
+  "observation_window_s": 600.0,
+  "nb_pannes": 6,
+  "total_downtime_s": 67.42,
+  "MTTF_s": 88.76,
+  "MTTR_s": 11.24,
+  "MTBF_s": 100.0,
+  "availability_pct": 88.76,
+  "methodology_note": "MTTF artificiel car pannes provoquées volontairement.",
+  "details": [
+    {
+      "replicas": 1,
+      "scenario": "S1_delete_pod_ventes",
+      "mttr_s": 10.96,
+      "notes": "pod=ventes-7d5cfbdbdb-j75b4"
+    },
+    {
+      "replicas": 1,
+      "scenario": "S2_stop_clients_sync",
+      "mttr_s": 9.49,
+      "notes": "http_during_outage=503"
+    },
+    {
+      "replicas": 1,
+      "scenario": "S3_stop_notification_async",
+      "mttr_s": 17.61,
+      "notes": "events_replayed=1/3"
+    },
+    {
+      "replicas": 1,
+      "scenario": "S4_slow_clients_resiliency",
+      "mttr_s": 0.0,
+      "notes": "statuses=[503, 503, 503, 503]"
+    },
+    {
+      "replicas": 2,
+      "scenario": "S1_delete_pod_ventes",
+      "mttr_s": 0.93,
+      "notes": "pod=ventes-7d5cfbdbdb-8pwbw"
+    },
+    {
+      "replicas": 2,
+      "scenario": "S2_stop_clients_sync",
+      "mttr_s": 9.73,
+      "notes": "http_during_outage=503"
+    },
+    {
+      "replicas": 2,
+      "scenario": "S3_stop_notification_async",
+      "mttr_s": 18.7,
+      "notes": "events_replayed=1/3"
+    },
+    {
+      "replicas": 2,
+      "scenario": "S4_slow_clients_resiliency",
+      "mttr_s": 0.0,
+      "notes": "statuses=[0, 503, 503, 503]"
+    }
+  ]
+}

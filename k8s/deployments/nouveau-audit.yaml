@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nouveau-audit
+  namespace: crm
+  labels:
+    app: nouveau-audit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nouveau-audit
+  template:
+    metadata:
+      labels:
+        app: nouveau-audit
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "nouveau-audit"
+        dapr.io/app-port: "8080"
+        dapr.io/config: "crm-config"
+        dapr.io/enable-metrics: "true"
+        dapr.io/metrics-port: "9090"
+        dapr.io/sidecar-cpu-request: "50m"
+        dapr.io/sidecar-memory-request: "64Mi"
+        dapr.io/sidecar-cpu-limit: "200m"
+        dapr.io/sidecar-memory-limit: "192Mi"
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: crm-app-sa
+      containers:
+        - name: nouveau-audit
+          image: crm-nouveau-audit:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_ID
+              value: "nouveau-audit"
+            - name: APP_VERSION
+              value: "v1"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "192Mi"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10

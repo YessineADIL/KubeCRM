@@ -1,0 +1,150 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/proxy", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+      evaluation_interval: 10s
+    rule_files:
+      - /etc/prometheus/alerts.yml
+    scrape_configs:
+      - job_name: 'crm-services'
+        static_configs:
+          - targets:
+              - 'gateway.crm.svc.cluster.local:8080'
+              - 'clients.crm.svc.cluster.local:8080'
+              - 'ventes.crm.svc.cluster.local:8080'
+              - 'support.crm.svc.cluster.local:8080'
+              - 'notification.crm.svc.cluster.local:8080'
+        metrics_path: /metrics
+      - job_name: 'dapr-sidecars'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: ['crm']
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_dapr_io_enabled]
+            action: keep
+            regex: "true"
+          - source_labels: [__address__]
+            action: replace
+            regex: ([^:]+)(?::\d+)?
+            replacement: $1:9090
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_annotation_dapr_io_app_id]
+            target_label: app_id
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+  alerts.yml: |
+    groups:
+      - name: crm-alerts
+        rules:
+          - alert: CrmServiceDown
+            expr: up{job="crm-services"} == 0
+            for: 30s
+            labels:
+              severity: critical
+            annotations:
+              summary: "Service CRM indisponible: {{ $labels.instance }}"
+              description: "Le service {{ $labels.instance }} ne répond plus depuis 30s."
+          - alert: CrmHighErrorRate
+            expr: sum by (service) (rate(crm_http_requests_total{status=~"5.."}[2m])) / sum by (service) (rate(crm_http_requests_total[2m])) > 0.1
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Taux d'erreur 5xx élevé sur {{ $labels.service }}"
+              description: "Plus de 10% des requêtes sur {{ $labels.service }} retournent une erreur 5xx."
+          - alert: CrmDuplicateEventsDetected
+            expr: increase(crm_duplicate_events_total[5m]) > 0
+            labels:
+              severity: info
+            annotations:
+              summary: "Événements doublons interceptés (idempotence active)"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      serviceAccountName: prometheus
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.55.1
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=2d"
+          ports:
+            - containerPort: 9090
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090

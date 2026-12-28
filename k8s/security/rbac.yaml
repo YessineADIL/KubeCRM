@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crm-app-sa
+  namespace: crm
+  annotations:
+    description: "Compte de service moindre privilège pour les microservices CRM"
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: crm-secret-reader
+  namespace: crm
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["crm-secrets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: crm-secret-reader-binding
+  namespace: crm
+subjects:
+  - kind: ServiceAccount
+    name: crm-app-sa
+    namespace: crm
+roleRef:
+  kind: Role
+  name: crm-secret-reader
+  apiGroup: rbac.authorization.k8s.io
