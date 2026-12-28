@@ -1,0 +1,6 @@
+# Normaliser les fins de ligne pour la portabilité (Linux / Windows / CI)
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.pdf binary
